@@ -1,0 +1,958 @@
+<!doctype html>
+<html lang="ko" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pixel Farm Tycoon</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&amp;display=swap" rel="stylesheet">
+  <style>
+* { margin:0; padding:0; box-sizing:border-box; }
+html, body { height:100%; overflow:hidden; font-family:'Press Start 2P',monospace; }
+canvas { display:block; image-rendering:pixelated; }
+#game-wrapper { width:100%; height:100%; position:relative; background:#1a1a2e; }
+#ui-overlay { position:absolute; top:0; left:0; width:100%; pointer-events:none; z-index:10; }
+#ui-overlay > * { pointer-events:auto; }
+.pixel-btn { font-family:'Press Start 2P',monospace; font-size:10px; border:2px solid #000; cursor:pointer; transition:transform 0.1s; }
+.pixel-btn:hover { transform:scale(1.05); }
+.pixel-btn:active { transform:scale(0.95); }
+.panel { background:rgba(20,20,40,0.92); border:3px solid #f0c040; border-radius:4px; color:#fff; }
+.tab-btn { font-family:'Press Start 2P',monospace; font-size:9px; padding:8px 12px; border:2px solid #555; background:#2a2a4a; color:#aaa; cursor:pointer; }
+.tab-btn.active { background:#f0c040; color:#1a1a2e; border-color:#f0c040; }
+#mobile-dpad { position:absolute; bottom:16px; left:16px; z-index:20; display:none; }
+@media(hover:none) and (pointer:coarse) { #mobile-dpad { display:block; } }
+.dpad-btn { width:48px; height:48px; background:rgba(255,255,255,0.2); border:2px solid rgba(255,255,255,0.4); border-radius:8px; color:#fff; font-size:20px; display:flex; align-items:center; justify-content:center; cursor:pointer; user-select:none; -webkit-user-select:none; }
+.dpad-btn:active { background:rgba(255,255,255,0.4); }
+  </style>
+  <style>body { box-sizing: border-box; }</style>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js" type="text/javascript"></script>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body>
+  <div id="game-wrapper">
+   <canvas id="gameCanvas"></canvas>
+   <div id="ui-overlay">
+    <!-- HUD -->
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;padding:8px;">
+     <div class="panel" style="padding:8px;font-size:12px;">
+      <div id="hud-title" style="color:#f0c040;margin-bottom:4px;">
+       🌾 Pixel Farm Tycoon
+      </div>
+      <div>
+       💰 <span id="hud-money">$50</span>
+      </div>
+     </div>
+     <div style="display:flex;gap:4px;">
+      <button class="pixel-btn" style="background:#4a9;color:#fff;padding:4px 8px;font-size:9px;" onclick="toggleShop()">🛒 상점</button> 
+      <button class="pixel-btn" style="background:#e67e22;color:#fff;padding:4px 8px;font-size:9px;" onclick="toggleCook()">🍳 요리</button> 
+      <button class="pixel-btn" style="background:#9b59b6;color:#fff;padding:4px 8px;font-size:9px;" onclick="toggleUpgrade()">⬆️ 강화</button> 
+      <button class="pixel-btn" style="background:#a86;color:#fff;padding:4px 8px;font-size:9px;" onclick="toggleInventory()">🧺 가방</button>
+     </div>
+    </div>
+    
+    <!-- Interaction prompt -->
+    <div id="interact-prompt" style="display:none;position:absolute;bottom:70px;left:50%;transform:translateX(-50%);font-size:12px;color:#ff0;background:rgba(0,0,0,0.7);padding:8px 14px;border-radius:4px;white-space:nowrap;"></div>
+    
+    <!-- Shop Panel -->
+    <div id="shop-panel" class="panel" style="display:none;position:absolute;top:80px;left:50%;transform:translateX(-50%);width:340px;padding:14px;max-height:400px;overflow-y:auto;z-index:50;">
+     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><span style="font-size:12px;color:#f0c040;">🛒 씨앗 상점</span> <button class="pixel-btn" style="background:#a33;color:#fff;padding:2px 6px;font-size:10px;" onclick="toggleShop()">✕</button>
+     </div>
+     <div id="shop-items" style="font-size:9px;"></div>
+    </div>
+    
+    <!-- Cook Panel -->
+    <div id="cook-panel" class="panel" style="display:none;position:absolute;top:80px;left:50%;transform:translateX(-50%);width:380px;padding:14px;max-height:400px;overflow-y:auto;z-index:50;">
+     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><span style="font-size:12px;color:#f0c040;">🍳 요리 제작</span> <button class="pixel-btn" style="background:#a33;color:#fff;padding:2px 6px;font-size:10px;" onclick="toggleCook()">✕</button>
+     </div>
+     <div id="cook-items" style="font-size:9px;"></div>
+    </div>
+    
+    <!-- Upgrade Panel -->
+    <div id="upgrade-panel" class="panel" style="display:none;position:absolute;top:80px;left:50%;transform:translateX(-50%);width:340px;padding:14px;z-index:50;">
+     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><span style="font-size:12px;color:#f0c040;">⬆ 업그레이드</span> <button class="pixel-btn" style="background:#a33;color:#fff;padding:2px 6px;font-size:10px;" onclick="toggleUpgrade()">✕</button>
+     </div>
+     <div id="upgrade-items" style="font-size:9px;"></div>
+    </div>
+    
+    <!-- Inventory Panel -->
+    <div id="inventory-panel" class="panel" style="display:none;position:absolute;top:80px;left:50%;transform:translateX(-50%);width:340px;padding:14px;max-height:400px;overflow-y:auto;z-index:50;">
+     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><span style="font-size:12px;color:#f0c040;">🧺 인벤토리 (직접 판매 가능)</span> <button class="pixel-btn" style="background:#a33;color:#fff;padding:2px 6px;font-size:10px;" onclick="toggleInventory()">✕</button>
+     </div>
+     <div style="display:flex;gap:4px;margin-bottom:10px;">
+      <button id="tab-seed" class="tab-btn active" onclick="setInvTab(0,this)">씨앗</button> 
+      <button id="tab-crop" class="tab-btn" onclick="setInvTab(1,this)">작물 판매</button> 
+      <button id="tab-dish" class="tab-btn" onclick="setInvTab(2,this)">요리 판매</button>
+     </div>
+     <div id="inv-content" style="font-size:9px;max-height:220px;overflow-y:auto;"></div>
+    </div>
+    
+    <!-- Toast -->
+    <div id="toast" style="display:none;position:absolute;top:50px;left:50%;transform:translateX(-50%);font-size:12px;padding:8px 16px;border-radius:4px;z-index:30;"></div>
+    
+    <!-- Tutorial Overlay -->
+    <div id="tutorial-overlay" style="position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);z-index:100;display:flex;align-items:center;justify-content:center;">
+     <div class="panel" style="width:500px;padding:20px;text-align:center;max-height:80vh;overflow-y:auto;">
+      <div style="font-size:16px;color:#f0c040;margin-bottom:16px;">
+       🌾 게임 방법
+      </div>
+      <div style="font-size:10px;line-height:1.8;text-align:left;color:#fff;">
+       <div style="margin-bottom:12px;">
+        <span style="color:#f0c040;">⬅️➡️⬆️⬇️ WASD/방향키</span><br>
+         캐릭터를 움직여 맵을 탐험하세요.
+       </div>
+       <div style="margin-bottom:12px;">
+        <span style="color:#f0c040;">🛒 상점에서 씨앗 구매</span><br>
+         초기 자금 $50으로 씨앗을 구매합니다.
+       </div>
+       <div style="margin-bottom:12px;">
+        <span style="color:#f0c040;">🌾 밭에서 심고 수확</span><br>
+         인벤토리에서 씨앗 선택 후, 밭에서 가까이 가서 클릭/E키로 심고, 다 자라면 클릭/E키로 수확하세요.
+       </div>
+       <div style="margin-bottom:12px;">
+        <span style="color:#f0c040;">💰 개별 수확물 상점 판매</span><br>
+         가방을 열고 <span style="color:#4a9;">[작물 판매]</span> 탭으로 가서 언제든지 수확한 농작물을 바로 판매해 돈을 벌 수 있습니다!
+       </div>
+       <div style="margin-bottom:12px;">
+        <span style="color:#f0c040;">🍳 요리로 고부가가치 창출</span><br>
+         작물을 조합해 요리소에서 요리를 만들면 그냥 파는 것보다 훨씬 비싼 금액에 상점에 판매할 수 있습니다!
+       </div>
+       <div style="margin-bottom:12px;">
+        <span style="color:#f0c040;">⬆️ 이동 속도 및 수확량 증가</span><br>
+         번 돈으로 이속과 수확량 업그레이드를 구매하여 농장을 더 빠르게 키워보세요!
+       </div>
+      </div><button class="pixel-btn" style="background:#4a9;color:#fff;padding:8px 16px;font-size:11px;margin-top:16px;" onclick="closeTutorial()">시작하기 ▶</button>
+     </div>
+    </div>
+   </div>
+   
+   <!-- Mobile D-pad -->
+   <div id="mobile-dpad">
+    <div style="display:grid;grid-template-columns:48px 48px 48px;grid-template-rows:48px 48px 48px;gap:2px;">
+     <div></div><button class="dpad-btn" onpointerdown="mDir('up')" onpointerup="mStop('up')">▲</button>
+     <div></div><button class="dpad-btn" onpointerdown="mDir('left')" onpointerup="mStop('left')">◀</button> <button class="dpad-btn" style="font-size:10px;" onpointerdown="doInteract()">🤚</button> <button class="dpad-btn" onpointerdown="mDir('right')" onpointerup="mStop('right')">▶</button>
+     <div></div><button class="dpad-btn" onpointerdown="mDir('down')" onpointerup="mStop('down')">▼</button>
+     <div></div>
+    </div>
+   </div>
+  </div>
+
+  <script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const TILE = 32;
+const MAP_W = 48, MAP_H = 48;
+const WORLD_W = MAP_W * TILE, WORLD_H = MAP_H * TILE;
+
+let W, H;
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// --- 글로벌 테마 설정 선언 (기존 버그의 근본적 원인 해결) ---
+const defaultConfig = {
+  game_title: '🌾 Pixel Farm Tycoon',
+  background_color: '#3a5f2c',
+  surface_color: '#141428',
+  text_color: '#ffffff',
+  primary_action_color: '#f0c040',
+  secondary_action_color: '#4a90d9',
+  font_family: 'Press Start 2P',
+  font_size: 8
+};
+let config = { ...defaultConfig };
+
+// Game state
+let money = 50;
+let speedLevel = 0, yieldLevel = 0;
+const baseSpeed = 2.5;
+let inventory = { seeds:{ wheat: 2 }, crops:{}, dishes:{} }; // 기본 시작용 밀 씨앗 2개 제공
+let invTab = 0;
+
+const CROPS = [
+  { id:'wheat', name:'밀', emoji:'🌾', seed:'🌱', cost:10, grow:5, sell:15, color:'#e8d44d' },
+  { id:'tomato', name:'토마토', emoji:'🍅', seed:'🫘', cost:30, grow:10, sell:50, color:'#e74c3c' },
+  { id:'potato', name:'감자', emoji:'🥔', seed:'🫘', cost:80, grow:20, sell:140, color:'#c89b6b' },
+  { id:'lettuce', name:'상추', emoji:'🥬', seed:'🌱', cost:150, grow:40, sell:300, color:'#27ae60' },
+  { id:'strawberry', name:'딸기', emoji:'🍓', seed:'🌱', cost:400, grow:60, sell:900, color:'#e84393' },
+];
+
+const RECIPES = [
+  { id:'bread', name:'빵', emoji:'🍞', sell:40, ingredients:{wheat:2}, diff:'🟢 쉬움' },
+  { id:'fries', name:'감자튀김', emoji:'🍟', sell:350, ingredients:{potato:2,tomato:1}, diff:'🟡 보통' },
+  { id:'salad', name:'고급 샐러드', emoji:'🥗', sell:1800, ingredients:{lettuce:2,tomato:2,strawberry:1}, diff:'🔴 어려움' },
+];
+
+// Buildings (기존 건물 배치 유지)
+const BUILDINGS = [
+  { id:'cook', name:'🍳 요리소', x:8, y:8, w:64, h:64, color:'#a64' },
+  { id:'upgrade', name:'⬆️ 업그레이드', x:40, y:8, w:64, h:64, color:'#66a' },
+  { id:'market', name:'🎪 장터', x:24, y:40, w:64, h:64, color:'#a86' },
+];
+
+// NPCs
+const NPCS = [
+  { id:'farmer', name:'농부 🧔', x:10, y:10, msg:'밀과 상추 같은 농작물을 가방에서 바로 팔 수 있답니다!' },
+  { id:'merchant', name:'상인 👩‍🎓', x:42, y:10, msg:'작물을 직접 파는 것도 좋지만, 요리하면 더 큰돈을 벌 수 있어요!' },
+  { id:'sage', name:'현자 🧙', x:26, y:42, msg:'넓은 영토에 밭이 군데군데 흩어져 있어요. 수확량을 늘려보세요!' },
+];
+
+// Player
+let player = { x: WORLD_W/2, y: WORLD_H/2, dir: 0, frame: 0, frameTimer: 0 };
+let keys = {};
+
+// Farm plots
+let plots = [];
+function generatePlots() {
+  const clusters = [
+    {cx:20,cy:20,count:5}, {cx:28,cy:20,count:5},
+    {cx:16,cy:16,count:3}, {cx:32,cy:16,count:3},
+    {cx:20,cy:32,count:5}, {cx:28,cy:32,count:5},
+    {cx:12,cy:28,count:3}, {cx:36,cy:28,count:3},
+    {cx:24,cy:12,count:3}, {cx:24,cy:40,count:3},
+  ];
+  clusters.forEach(c => {
+    for(let i=0;i<c.count;i++){
+      let px = c.cx + Math.floor(Math.random()*5)-2;
+      let py = c.cy + Math.floor(Math.random()*5)-2;
+      px = Math.max(1,Math.min(MAP_W-2,px));
+      py = Math.max(1,Math.min(MAP_H-2,py));
+      if(!plots.find(p=>p.tx===px&&p.ty===py)){
+        plots.push({tx:px,ty:py,crop:null,plantedAt:0,grown:false});
+      }
+    }
+  });
+}
+
+// Decorations
+let trees = [], rocks = [], flowers = [];
+function generateDecorations() {
+  for(let i=0;i<80;i++){
+    let tx,ty;
+    do { tx=Math.floor(Math.random()*MAP_W); ty=Math.floor(Math.random()*MAP_H); }
+    while(plots.find(p=>Math.abs(p.tx-tx)<2&&Math.abs(p.ty-ty)<2)||
+          (tx>29&&tx<35&&ty>29&&ty<35));
+    trees.push({tx,ty,type:Math.floor(Math.random()*3)});
+  }
+  for(let i=0;i<40;i++){
+    let tx=Math.floor(Math.random()*MAP_W),ty=Math.floor(Math.random()*MAP_H);
+    rocks.push({tx,ty});
+  }
+  for(let i=0;i<60;i++){
+    let tx=Math.floor(Math.random()*MAP_W),ty=Math.floor(Math.random()*MAP_H);
+    flowers.push({tx,ty,type:Math.floor(Math.random()*4)});
+  }
+}
+
+// Camera
+let cam = {x:0,y:0};
+
+function getSpeed(){ return baseSpeed + speedLevel * 0.8; }
+function getYield(){ return 1 + yieldLevel; }
+
+// Drawing helpers
+function drawTile(x,y,color){
+  const sx=x*TILE-cam.x, sy=y*TILE-cam.y;
+  if(sx>W||sy>H||sx+TILE<0||sy+TILE<0) return;
+  ctx.fillStyle=color;
+  ctx.fillRect(sx,sy,TILE,TILE);
+}
+
+function drawEmoji(emoji,x,y,size){
+  ctx.font=size+'px serif';
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(emoji,x-cam.x,y-cam.y);
+}
+
+function drawGround(){
+  // 글로벌 config가 완벽하게 존재하므로 배경 렌더링 도중 멈추지 않습니다.
+  ctx.fillStyle = config.background_color || '#3a5f2c';
+  ctx.fillRect(0, 0, W, H);
+
+  const startX=Math.floor(cam.x/TILE), startY=Math.floor(cam.y/TILE);
+  const endX=Math.min(MAP_W, startX+Math.ceil(W/TILE)+2);
+  const endY=Math.min(MAP_H, startY+Math.ceil(H/TILE)+2);
+  for(let y=Math.max(0,startY);y<endY;y++){
+    for(let x=Math.max(0,startX);x<endX;x++){
+      const shade = ((x+y)%2===0)?'#5a8f3c':'#4d7a34';
+      drawTile(x,y,shade);
+    }
+  }
+}
+
+function drawPlots(){
+  const now = Date.now();
+  plots.forEach(p=>{
+    const sx=p.tx*TILE-cam.x, sy=p.ty*TILE-cam.y;
+    if(sx>W+TILE||sy>H+TILE||sx<-TILE||sy<-TILE) return;
+    
+    // Soil
+    ctx.fillStyle='#8B6914';
+    ctx.fillRect(sx+2,sy+2,TILE-4,TILE-4);
+    ctx.fillStyle='#6B4F12';
+    for(let i=0;i<3;i++){
+      ctx.fillRect(sx+4+i*9,sy+TILE/2,6,2);
+    }
+    
+    if(p.crop){
+      const crop = CROPS.find(c=>c.id===p.crop);
+      const elapsed = (now - p.plantedAt)/1000;
+      const progress = Math.min(1, elapsed / crop.grow);
+      if(progress >= 1 && !p.grown) p.grown = true;
+      if(p.grown){
+        drawEmoji(crop.emoji, p.tx*TILE+TILE/2, p.ty*TILE+TILE/2, 22);
+      } else {
+        // Growing stages
+        const stage = Math.floor(progress * 3);
+        ctx.fillStyle = crop.color;
+        const h = 4 + stage * 5;
+        ctx.fillRect(sx+TILE/2-2, sy+TILE-4-h, 4, h);
+        if(stage>=1){ctx.fillRect(sx+TILE/2-5,sy+TILE-8-h/2,3,3);}
+        if(stage>=2){ctx.fillRect(sx+TILE/2+2,sy+TILE-6-h/2,3,3);}
+        
+        // Progress bar
+        ctx.fillStyle='rgba(0,0,0,0.5)';
+        ctx.fillRect(sx+4,sy-4,TILE-8,4);
+        ctx.fillStyle='#4f4';
+        ctx.fillRect(sx+4,sy-4,(TILE-8)*progress,4);
+      }
+    }
+  });
+}
+
+function drawTrees(){
+  const treeEmojis = ['🌲','🌳','🌴'];
+  trees.forEach(t=>{
+    const wx=t.tx*TILE+TILE/2, wy=t.ty*TILE+TILE/2;
+    if(wx-cam.x>W+32||wy-cam.y>H+32||wx-cam.x<-32||wy-cam.y<-32) return;
+    drawEmoji(treeEmojis[t.type],wx,wy,28);
+  });
+}
+
+function drawRocks(){
+  rocks.forEach(r=>{
+    const wx=r.tx*TILE+TILE/2, wy=r.ty*TILE+TILE/2;
+    if(wx-cam.x>W+32||wy-cam.y>H+32||wx-cam.x<-32||wy-cam.y<-32) return;
+    drawEmoji('🪨',wx,wy,20);
+  });
+}
+
+// Draw flowers
+function drawFlowers(){
+  const fe=['🌸','🌺','🌻','💐'];
+  flowers.forEach(f=>{
+    const wx=f.tx*TILE+TILE/2, wy=f.type*TILE+TILE/2;
+    if(wx-cam.x>W+32||wy-cam.y>H+32||wx-cam.x<-32||wy-cam.y<-32) return;
+    drawEmoji(fe[f.type],wx,wy,14);
+  });
+}
+
+function drawBuildings(){
+  BUILDINGS.forEach(b=>{
+    const sx=b.x*TILE-cam.x, sy=b.y*TILE-cam.y;
+    if(sx>W+64||sy+64<0||sx+64<0||sy+64<0) return;
+    // Building shadow
+    ctx.fillStyle='rgba(0,0,0,0.3)';
+    ctx.fillRect(sx+2,sy+62,b.w,3);
+    // Building body
+    ctx.fillStyle=b.color;
+    ctx.fillRect(sx,sy,b.w,b.h);
+    // Building border
+    ctx.strokeStyle='#000';
+    ctx.lineWidth=2;
+    ctx.strokeRect(sx,sy,b.w,b.h);
+    // Roof
+    ctx.fillStyle='#333';
+    ctx.fillRect(sx,sy-6,b.w,6);
+    // Name on building
+    ctx.font='bold 8px Press Start 2P';
+    ctx.fillStyle='#fff';
+    ctx.textAlign='center';
+    ctx.fillText(b.name.split(' ')[1] || b.name, sx+b.w/2, sy+34);
+  });
+}
+
+function drawNPCs(){
+  NPCS.forEach(npc=>{
+    const sx=npc.x*TILE-cam.x, sy=npc.y*TILE-cam.y;
+    if(sx>W+32||sy>H+32||sx<-32||sy<-32) return;
+    // NPC body
+    ctx.fillStyle='#e8a87c';
+    ctx.fillRect(sx-8,sy-12,16,20);
+    // NPC head
+    ctx.fillStyle='#ffc0a0';
+    ctx.fillRect(sx-6,sy-20,12,8);
+    // NPC marker
+    ctx.font='14px serif';
+    ctx.textAlign='center';
+    ctx.fillText('💬',sx,sy-26);
+  });
+}
+
+// Draw player
+function drawPlayer(){
+  const px = player.x - cam.x, py = player.y - cam.y;
+  // Shadow
+  ctx.fillStyle='rgba(0,0,0,0.2)';
+  ctx.beginPath();ctx.ellipse(px,py+14,10,4,0,0,Math.PI*2);ctx.fill();
+  // Body
+  ctx.fillStyle='#4a90d9';
+  ctx.fillRect(px-6,py-4,12,14);
+  // Head
+  ctx.fillStyle='#ffd5a0';
+  ctx.fillRect(px-5,py-14,10,10);
+  // Hat
+  ctx.fillStyle='#e74c3c';
+  ctx.fillRect(px-7,py-18,14,5);
+  ctx.fillRect(px-4,py-21,8,4);
+  // Eyes
+  ctx.fillStyle='#333';
+  ctx.fillRect(px-3,py-11,2,2);
+  ctx.fillRect(px+1,py-11,2,2);
+  
+  // Legs animation
+  const walk = keys.w||keys.a||keys.s||keys.d||keys.ArrowUp||keys.ArrowDown||keys.ArrowLeft||keys.ArrowRight||mobileKeys.up||mobileKeys.down||mobileKeys.left||mobileKeys.right;
+  if(walk){
+    player.frameTimer++;
+    if(player.frameTimer>8){player.frame=(player.frame+1)%2;player.frameTimer=0;}
+  } else { player.frame=0; }
+  
+  ctx.fillStyle='#8B6914';
+  if(player.frame===0){
+    ctx.fillRect(px-5,py+10,4,6);
+    ctx.fillRect(px+1,py+10,4,6);
+  } else {
+    ctx.fillRect(px-6,py+10,4,6);
+    ctx.fillRect(px+2,py+10,4,6);
+  }
+}
+
+// Movement Check
+function canMove(nx,ny){
+  for(const t of trees){
+    const tx=t.tx*TILE+TILE/2, ty=t.ty*TILE+TILE/2;
+    if(Math.abs(nx-tx)<16&&Math.abs(ny-ty)<16) return false;
+  }
+  if(nx<16||ny<16||nx>WORLD_W-16||ny>WORLD_H-16) return false;
+  return true;
+}
+
+// Nearest plot
+function nearestPlot(){
+  let best=null, bestD=Infinity;
+  plots.forEach(p=>{
+    const px=p.tx*TILE+TILE/2, py=p.ty*TILE+TILE/2;
+    const d=Math.hypot(player.x-px,player.y-py);
+    if(d<bestD){bestD=d;best=p;}
+  });
+  return bestD<48?best:null;
+}
+
+let selectedSeed = 'wheat'; // 기본 밀 선택 상태로 시작
+
+// Mobile controls
+let mobileKeys = {up:false,down:false,left:false,right:false};
+window.mDir=function(d){mobileKeys[d]=true;};
+window.mStop=function(d){mobileKeys[d]=false;};
+window.doInteract=function(){handleInteract();};
+
+function update(){
+  const spd = getSpeed();
+  let dx=0,dy=0;
+  if(keys.w||keys.W||keys.ArrowUp||mobileKeys.up) dy=-spd;
+  if(keys.s||keys.S||keys.ArrowDown||mobileKeys.down) dy=spd;
+  if(keys.a||keys.A||keys.ArrowLeft||mobileKeys.left) dx=-spd;
+  if(keys.d||keys.D||keys.ArrowRight||mobileKeys.right) dx=spd;
+  if(dx&&dy){dx*=0.707;dy*=0.707;}
+  let nx=player.x+dx, ny=player.y+dy;
+  if(canMove(nx,player.y)) player.x=nx;
+  if(canMove(player.x,ny)) player.y=ny;
+
+  // Camera follow
+  cam.x = player.x - W/2;
+  cam.y = player.y - H/2;
+  cam.x = Math.max(0,Math.min(WORLD_W-W,cam.x));
+  cam.y = Math.max(0,Math.min(WORLD_H-H,cam.y));
+
+  // Interaction prompt
+  const np = nearestPlot();
+  const prompt = document.getElementById('interact-prompt');
+  
+  // Check if near building
+  let nearBuilding = null;
+  for(const b of BUILDINGS){
+    const bx = b.x * TILE + b.w/2;
+    const by = b.y * TILE + b.h/2;
+    const d = Math.hypot(player.x - bx, player.y - by);
+    if(d < 80){
+      nearBuilding = b;
+      break;
+    }
+  }
+  
+  // Check if near NPC
+  let nearNPC = null;
+  for(const npc of NPCS){
+    const nx = npc.x * TILE;
+    const ny = npc.y * TILE;
+    const d = Math.hypot(player.x - nx, player.y - ny);
+    if(d < 48){
+      nearNPC = npc;
+      break;
+    }
+  }
+  
+  if(nearBuilding && !anyPanelOpen()){
+    prompt.textContent=`[E/Space] ${nearBuilding.name} 사용`;
+    prompt.style.display='block';
+  } else if(nearNPC && !anyPanelOpen()){
+    prompt.textContent=`[E/Space] ${nearNPC.name} 대화`;
+    prompt.style.display='block';
+  } else if(np && !anyPanelOpen()){
+    if(!np.crop){
+      if(selectedSeed){
+        const sc = CROPS.find(c=>c.id===selectedSeed);
+        prompt.textContent=`[E/Space] ${sc.name} 심기 (${inventory.seeds[selectedSeed] || 0}개 보유)`;
+        prompt.style.display='block';
+      } else {
+        prompt.textContent='가방에서 심을 씨앗을 선택해주세요.';
+        prompt.style.display='block';
+      }
+    } else if(np.grown){
+      prompt.textContent=`[E/Space] ${CROPS.find(c=>c.id===np.crop).emoji} 수확하기`;
+      prompt.style.display='block';
+    } else {
+      const crop=CROPS.find(c=>c.id===np.crop);
+      const remain=Math.max(0,crop.grow-((Date.now()-np.plantedAt)/1000));
+      prompt.textContent=`${crop.emoji} 성장 중... ${remain.toFixed(1)}초`;
+      prompt.style.display='block';
+    }
+  } else {
+    prompt.style.display='none';
+  }
+}
+
+function draw(){
+  // 1. 화면 전체 잔상 지우기
+  ctx.clearRect(0,0,W,H);
+  
+  // 2. 그라운드/월드 드로잉
+  drawGround();
+  drawFlowers();
+  drawRocks();
+  drawPlots();
+  drawBuildings();
+  drawTrees();
+  drawNPCs();
+  drawPlayer();
+
+  // 3. 미니맵 그리기 (항상 맨 위 상단에 그리기)
+  const mmW=100,mmH=100;
+  const mmX=W-mmW-8,mmY=H-mmH-8;
+  ctx.fillStyle='rgba(0,0,0,0.6)';
+  ctx.fillRect(mmX-2,mmY-2,mmW+4,mmH+4);
+  ctx.fillStyle='#3a5a2c';
+  ctx.fillRect(mmX,mmY,mmW,mmH);
+  
+  plots.forEach(p=>{
+    ctx.fillStyle=p.crop?(p.grown?'#f0c040':'#888'):'#654';
+    ctx.fillRect(mmX+p.tx/MAP_W*mmW,mmY+p.ty/MAP_H*mmH,2,2);
+  });
+  
+  BUILDINGS.forEach(b=>{
+    ctx.fillStyle=b.color;
+    ctx.fillRect(mmX+b.x/MAP_W*mmW,mmY+b.y/MAP_H*mmH,4,4);
+  });
+  
+  NPCS.forEach(npc=>{
+    ctx.fillStyle='#0f0';
+    ctx.fillRect(mmX+npc.x/MAP_W*mmW-1,mmY+npc.y/MAP_H*mmH-1,2,2);
+  });
+  
+  ctx.fillStyle='#f33';
+  ctx.fillRect(mmX+player.x/WORLD_W*mmW-2,mmY+player.y/WORLD_H*mmH-2,4,4);
+}
+
+function gameLoop(){
+  update();
+  draw();
+  requestAnimationFrame(gameLoop);
+}
+
+// Input listeners
+document.addEventListener('keydown',e=>{
+  keys[e.key.toLowerCase()]=true;
+  if(e.key===' '||e.key==='e'||e.key==='E') handleInteract();
+});
+document.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
+
+function handleInteract(){
+  if(anyPanelOpen()) return;
+  
+  // Check building interaction
+  for(const b of BUILDINGS){
+    const bx = b.x * TILE + b.w/2;
+    const by = b.y * TILE + b.h/2;
+    const d = Math.hypot(player.x - bx, player.y - by);
+    if(d < 80){
+      enterBuilding(b.id);
+      return;
+    }
+  }
+  
+  // Check NPC interaction
+  for(const npc of NPCS){
+    const nx = npc.x * TILE;
+    const ny = npc.y * TILE;
+    const d = Math.hypot(player.x - nx, player.y - ny);
+    if(d < 48){
+      showToast(npc.msg, '#f0c040');
+      return;
+    }
+  }
+  
+  // Check plot interaction
+  const np=nearestPlot();
+  if(!np) return;
+  if(!np.crop && selectedSeed){
+    const crop=CROPS.find(c=>c.id===selectedSeed);
+    if((inventory.seeds[selectedSeed]||0)>0){
+      inventory.seeds[selectedSeed]--;
+      if(inventory.seeds[selectedSeed]<=0) delete inventory.seeds[selectedSeed];
+      np.crop=selectedSeed;
+      np.plantedAt=Date.now();
+      np.grown=false;
+      showToast(`${crop.emoji} ${crop.name} 심었습니다!`,'#4a9');
+      if(!inventory.seeds[selectedSeed]) selectedSeed=null;
+    } else {
+      showToast('씨앗이 부족합니다 상점에서 구매하세요.','#e74c3c');
+    }
+  } else if(np.crop && np.grown){
+    const crop=CROPS.find(c=>c.id===np.crop);
+    const amt=getYield();
+    inventory.crops[np.crop]=(inventory.crops[np.crop]||0)+amt;
+    np.crop=null;np.grown=false;
+    showToast(`${crop.emoji} ${crop.name} x${amt} 수확했습니다!`,'#f0c040');
+  }
+  updateHUD();
+}
+
+function enterBuilding(buildingId){
+  if(buildingId === 'cook'){
+    toggleCook();
+  } else if(buildingId === 'upgrade'){
+    toggleUpgrade();
+  } else if(buildingId === 'market'){
+    toggleInventory();
+    setInvTab(1, document.getElementById('tab-crop'));
+    showToast('🎪 상점 판매탭을 열었습니다. 여기서 농작물을 직접 파세요!', '#a86');
+  }
+}
+
+// Control Panels view
+function anyPanelOpen(){
+  return ['shop-panel','cook-panel','upgrade-panel','inventory-panel'].some(id=>
+    document.getElementById(id).style.display!=='none');
+}
+
+function closeAll(){
+  ['shop-panel','cook-panel','upgrade-panel','inventory-panel'].forEach(id=>
+    document.getElementById(id).style.display='none');
+}
+
+window.toggleShop=function(){
+  const p=document.getElementById('shop-panel');
+  if(p.style.display!=='none'){p.style.display='none';return;}
+  closeAll();p.style.display='block';renderShop();
+};
+window.toggleCook=function(){
+  const p=document.getElementById('cook-panel');
+  if(p.style.display!=='none'){p.style.display='none';return;}
+  closeAll();p.style.display='block';renderCook();
+};
+window.toggleUpgrade=function(){
+  const p=document.getElementById('upgrade-panel');
+  if(p.style.display!=='none'){p.style.display='none';return;}
+  closeAll();p.style.display='block';renderUpgrade();
+};
+window.toggleInventory=function(){
+  const p=document.getElementById('inventory-panel');
+  if(p.style.display!=='none'){p.style.display='none';return;}
+  closeAll();p.style.display='block';renderInventory();
+};
+
+function renderShop(){
+  const el=document.getElementById('shop-items');
+  let html=``;
+  html+=CROPS.map(c=>`
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 4px;border-bottom:1px solid #333;">
+      <span>${c.emoji} ${c.name}</span>
+      <span style="color:#aaa;"><span style="background:#f0c040;color:#000;padding:2px 4px;border-radius:2px;">구매 $${c.cost}</span> | ⏱${c.grow}s | 판매 $${c.sell}</span>
+      <button class="pixel-btn" style="background:#4a9;color:#fff;padding:3px 8px;font-size:9px;" onclick="buySeed('${c.id}')">구매</button>
+    </div>
+  `).join('');
+  el.innerHTML=html;
+}
+
+window.buySeed=function(id){
+  const crop=CROPS.find(c=>c.id===id);
+  if(money>=crop.cost){
+    money-=crop.cost;
+    inventory.seeds[id]=(inventory.seeds[id]||0)+1;
+    selectedSeed=id;
+    showToast(`${crop.seed} ${crop.name} 씨앗 구매 및 선택완료!`,'#4a9');
+    updateHUD();
+    renderShop();
+  } else {
+    showToast('💸 보유금이 부족합니다!','#a33');
+  }
+};
+
+function renderCook(){
+  const el=document.getElementById('cook-items');
+  el.innerHTML=RECIPES.map(r=>{
+    const ingText=Object.entries(r.ingredients).map(([k,v])=>{
+      const crop=CROPS.find(c=>c.id===k);
+      const have=inventory.crops[k]||0;
+      const color=have>=v?'#4f4':'#f44';
+      return `<span style="color:${color}">${crop.emoji}${v}개(보유:${have})</span>`;
+    }).join(' + ');
+    const canCook=Object.entries(r.ingredients).every(([k,v])=>(inventory.crops[k]||0)>=v);
+    return `
+      <div style="padding:10px 4px;border-bottom:1px solid #333;">
+        <div style="margin-bottom:4px;">${r.diff} ${r.emoji} <span style="color:#f0c040;">${r.name}</span> - 💰가치: $${r.sell}</div>
+        <div style="margin-bottom:6px;">재료: ${ingText}</div>
+        <button class="pixel-btn" style="background:${canCook?'#e67e22':'#555'};color:#fff;padding:3px 8px;font-size:9px;" ${canCook?'':`disabled`} onclick="cook('${r.id}')">요리하기</button>
+      </div>`;
+  }).join('');
+}
+
+window.cook=function(id){
+  const recipe=RECIPES.find(r=>r.id===id);
+  const canCook=Object.entries(recipe.ingredients).every(([k,v])=>(inventory.crops[k]||0)>=v);
+  if(!canCook) return;
+  Object.entries(recipe.ingredients).forEach(([k,v])=>{
+    inventory.crops[k]-=v;
+    if(inventory.crops[k]<=0) delete inventory.crops[k];
+  });
+  inventory.dishes[id]=(inventory.dishes[id]||0)+1;
+  showToast(`${recipe.emoji} ${recipe.name} 요리를 제작했습니다! 가방에서 판매 가능!`,'#f0c040');
+  updateHUD();renderCook();
+};
+
+function renderUpgrade(){
+  const el=document.getElementById('upgrade-items');
+  const speedCost=(speedLevel+1)*100;
+  const yieldCost=(yieldLevel+1)*150;
+  el.innerHTML=`
+    <div style="padding:10px 4px;border-bottom:1px solid #333;">
+      <div style="font-size:11px;">👟 이동 속도 Lv.${speedLevel}</div>
+      <div style="color:#aaa;margin:4px 0;font-size:9px;">현재 속도: ${getSpeed().toFixed(1)}</div>
+      <button class="pixel-btn" style="background:#66a;color:#fff;padding:3px 8px;font-size:9px;" onclick="upgradeSpeed()">강화하기 $${speedCost}</button>
+    </div>
+    <div style="padding:10px 4px;">
+      <div style="font-size:11px;">🧺 수확량 Lv.${yieldLevel}</div>
+      <div style="color:#aaa;margin:4px 0;font-size:9px;">현재 수확량: ${getYield()}개</div>
+      <button class="pixel-btn" style="background:#66a;color:#fff;padding:3px 8px;font-size:9px;" onclick="upgradeYield()">강화하기 $${yieldCost}</button>
+    </div>`;
+}
+
+window.upgradeSpeed=function(){
+  const cost=(speedLevel+1)*100;
+  if(money>=cost){
+    money-=cost;speedLevel++;
+    showToast('👟 이동 속도가 증가했습니다!','#66a');
+    updateHUD();
+    renderUpgrade();
+  }
+  else showToast('💸 보유금이 부족합니다!','#a33');
+};
+
+window.upgradeYield=function(){
+  const cost=(yieldLevel+1)*150;
+  if(money>=cost){
+    money-=cost;yieldLevel++;
+    showToast('🧺 작물 기본 수확량이 증가했습니다!','#66a');
+    updateHUD();
+    renderUpgrade();
+  }
+  else showToast('💸 보유금이 부족합니다!','#a33');
+};
+
+window.setInvTab=function(t,btn){
+  invTab=t;
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderInventory();
+};
+
+function renderInventory(){
+  const el=document.getElementById('inv-content');
+  if(invTab===0){
+    const seedItems=Object.entries(inventory.seeds);
+    if(seedItems.length>0){
+      const items=seedItems.map(([k,v])=>{
+        const c=CROPS.find(c=>c.id===k);
+        const sel=selectedSeed===k;
+        return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 4px;border-bottom:1px solid #333;${sel?'background:rgba(240,192,64,0.2);':''}">
+          <span>${c.emoji} ${c.name} 씨앗 x${v}</span>
+          <button class="pixel-btn" style="background:${sel?'#f0c040':'#555'};color:${sel?'#000':'#fff'};padding:3px 8px;font-size:9px;" onclick="selectSeed('${k}')">${sel?'✔ 선택됨':'선택'}</button>
+        </div>`;
+      });
+      el.innerHTML=items.join('');
+    } else {
+      el.innerHTML='<div style="color:#888;padding:10px;font-size:9px;">보유한 씨앗이 없습니다. 상점에서 구매하세요!</div>';
+    }
+  } else if(invTab===1){
+    const items=Object.entries(inventory.crops);
+    if(!items.length || items.every(([k, v]) => v <= 0)){
+      el.innerHTML='<div style="color:#888;padding:10px;font-size:9px;">수확물 가방이 비어있습니다. 밭에서 작물을 키우고 수확하세요!</div>';
+      return;
+    }
+    el.innerHTML=items.map(([k,v])=>{
+      const c=CROPS.find(c=>c.id===k);
+      return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 4px;border-bottom:1px solid #333;">
+        <span>${c.emoji} ${c.name} x${v}개</span>
+        <button class="pixel-btn" style="background:#a86;color:#fff;padding:3px 8px;font-size:9px;" onclick="sellCrop('${k}')">개당 $${c.sell} 판매</button>
+      </div>`;
+    }).join('');
+  } else {
+    const items=Object.entries(inventory.dishes);
+    if(!items.length || items.every(([k, v]) => v <= 0)){
+      el.innerHTML='<div style="color:#888;padding:10px;font-size:9px;">요리 가방이 비어있습니다. 요리소에서 재료를 조합해 가치를 키워보세요!</div>';
+      return;
+    }
+    el.innerHTML=items.map(([k,v])=>{
+      const r=RECIPES.find(r=>r.id===k);
+      return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 4px;border-bottom:1px solid #333;">
+        <span>${r.emoji} ${r.name} x${v}개</span>
+        <button class="pixel-btn" style="background:#4caf50;color:#fff;padding:3px 8px;font-size:9px;" onclick="sellDish('${k}')">완제품 $${r.sell} 판매</button>
+      </div>`;
+    }).join('');
+  }
+}
+
+window.selectSeed=function(id){
+  selectedSeed=id;
+  renderInventory();
+  showToast(`${CROPS.find(c=>c.id===id).emoji} ${CROPS.find(c=>c.id===id).name} 씨앗이 선택되어 이제 땅에 심을 수 있습니다.`,'#4a9');
+};
+
+window.sellCrop=function(id){
+  const c=CROPS.find(c=>c.id===id);
+  const amt=inventory.crops[id]||0;
+  if(amt>0){
+    money+=c.sell;
+    inventory.crops[id]--;
+    if(inventory.crops[id]<=0) delete inventory.crops[id];
+    showToast(`${c.emoji} ${c.name} 1개 상점 직거래 판매완료! +$${c.sell}`,'#f0c040');
+    updateHUD();
+    renderInventory();
+  }
+};
+
+window.sellDish=function(id){
+  const r=RECIPES.find(r=>r.id===id);
+  const amt=inventory.dishes[id]||0;
+  if(amt>0){
+    money+=r.sell;
+    inventory.dishes[id]--;
+    if(inventory.dishes[id]<=0) delete inventory.dishes[id];
+    showToast(`${r.emoji} ${r.name} 완성 요리를 상인에게 고가 판매완료! +$${r.sell}`,'#4caf50');
+    updateHUD();
+    renderInventory();
+  }
+};
+
+window.closeTutorial=function(){
+  document.getElementById('tutorial-overlay').style.display='none';
+};
+
+function updateHUD(){
+  document.getElementById('hud-money').textContent='$'+money;
+}
+
+let toastTimer=null;
+function showToast(msg,color){
+  const t=document.getElementById('toast');
+  t.textContent=msg;
+  t.style.background=color||'#333';
+  t.style.color='#fff';
+  t.style.display='block';
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>{t.style.display='none';},2500);
+}
+
+// Element SDK 설정을 안전하게 바인딩하는 방법
+function applyConfig(cfg) {
+  const title = cfg.game_title || defaultConfig.game_title;
+  const el = document.getElementById('hud-title');
+  if(el) el.textContent = title;
+  const font = cfg.font_family || defaultConfig.font_family;
+  const size = cfg.font_size || defaultConfig.font_size;
+  document.querySelectorAll('.panel,.pixel-btn,.tab-btn,#interact-prompt,#toast').forEach(e => {
+    e.style.fontFamily = `${font}, 'Press Start 2P', monospace`;
+  });
+  if(el) el.style.fontSize = size + 'px';
+  document.querySelectorAll('.panel').forEach(e => {
+    e.style.background = (cfg.surface_color||defaultConfig.surface_color)+'eb';
+    e.style.borderColor = cfg.primary_action_color||defaultConfig.primary_action_color;
+    e.style.color = cfg.text_color||defaultConfig.text_color;
+  });
+}
+
+// 게임 초기화 실행 함수
+function init() {
+  generatePlots();
+  generateDecorations();
+}
+
+// SDK 안전성 강화를 위해 window.elementSdk 및 필요 함수의 존재 여부를 체크
+if (window.elementSdk) {
+  if (typeof window.elementSdk.init === 'function') {
+    window.elementSdk.init({
+      defaultConfig,
+      onConfigChange: async (newConfig) => { 
+        config = Object.assign({}, config, newConfig);
+        applyConfig(config); 
+      },
+      mapToCapabilities: (cfg) => ({
+        recolorables: [
+          { get:()=>cfg.background_color||defaultConfig.background_color, set:(v)=>{cfg.background_color=v;window.elementSdk.setConfig({background_color:v});} },
+          { get:()=>cfg.surface_color||defaultConfig.surface_color, set:(v)=>{cfg.surface_color=v;window.elementSdk.setConfig({surface_color:v});} },
+          { get:()=>cfg.text_color||defaultConfig.text_color, set:(v)=>{cfg.text_color=v;window.elementSdk.setConfig({text_color:v});} },
+          { get:()=>cfg.primary_action_color||defaultConfig.primary_action_color, set:(v)=>{cfg.primary_action_color=v;window.elementSdk.setConfig({primary_action_color:v});} },
+          { get:()=>cfg.secondary_action_color||defaultConfig.secondary_action_color, set:(v)=>{cfg.secondary_action_color=v;window.elementSdk.setConfig({secondary_action_color:v});} },
+        ],
+        borderables: [],
+        fontEditable: { get:()=>cfg.font_family||defaultConfig.font_family, set:(v)=>{cfg.font_family=v;window.elementSdk.setConfig({font_family:v});} },
+        fontSizeable: { get:()=>cfg.font_size||defaultConfig.font_size, set:(v)=>{cfg.font_size=v;window.elementSdk.setConfig({font_size:v});} },
+      }),
+      mapToEditPanelValues: (cfg) => new Map([
+        ['game_title', cfg.game_title || defaultConfig.game_title]
+      ])
+    });
+  } else if (typeof window.elementSdk.setup === 'function') {
+    // 대체용 API인 setup이 존재할 경우를 대비한 가이드라인 매핑
+    window.elementSdk.setup({
+      handleConfigChange: (newC) => {
+        config = Object.assign({}, config, newC);
+        applyConfig(config);
+      }
+    });
+  }
+} else {
+  // SDK가 로드되지 않은 일반 브라우저 환경에서도 정상 실행되도록 기본 환경 구동
+  applyConfig(defaultConfig);
+}
+
+// 초기화 호출부 순서 정렬
+init();
+updateHUD();
+gameLoop();
+  </script>
+ </body>
+</html>
